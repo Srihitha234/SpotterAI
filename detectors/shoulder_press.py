@@ -14,6 +14,9 @@ class ShoulderPressDetector(BaseExercise):
     RIGHT_HIP = 24
     LEFT_KNEE = 25
     RIGHT_KNEE = 26
-    
+
     def __init__(self):
         super().__init__()
+    def reset(self) -> None:
+        self.reps = 0
+        self.stage = None
