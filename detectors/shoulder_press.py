@@ -23,3 +23,9 @@ class ShoulderPressDetector(BaseExercise):
     def process(self, landmarks) -> dict:
         left_vis = landmarks[self.LEFT_ELBOW].visibility
         right_vis = landmarks[self.RIGHT_ELBOW].visibility
+        if left_vis >= right_vis:
+            shoulder_idx = self.LEFT_SHOULDER
+            elbow_idx = self.LEFT_ELBOW
+            wrist_idx = self.LEFT_WRIST
+            hip_idx = self.LEFT_HIP
+            knee_idx = self.LEFT_KNEE
