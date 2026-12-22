@@ -30,3 +30,4 @@ class SquatDetector(BaseExercise):
             self.get_point(landmarks, hip_idx),
             self.get_point(landmarks, knee_idx)
         )
+        key_landmark_visible = landmarks[hip_idx].visibility >= self.MIN_VISIBILITY and landmarks[knee_idx].visibility >= self.MIN_VISIBILITY and landmarks[ankle_idx].visibility >= self.MIN_VISIBILITY
