@@ -20,3 +20,6 @@ class ShoulderPressDetector(BaseExercise):
     def reset(self) -> None:
         self.reps = 0
         self.stage = None
+    def process(self, landmarks) -> dict:
+        left_vis = landmarks[self.LEFT_ELBOW].visibility
+        right_vis = landmarks[self.RIGHT_ELBOW].visibility
