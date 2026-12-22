@@ -44,3 +44,9 @@ class SquatDetector(BaseExercise):
             depth_status = "STANDING"
         else:
             depth_status = "N/A"
+        return {
+            "reps": self.reps,
+            "knee_angle": int(knee_angle),
+            "back_angle": int(back_angle),
+            "depth_status": depth_status
+        }
