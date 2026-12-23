@@ -83,3 +83,5 @@ class BicepsCurlDetector(BaseExercise):
             "shoulder_status": shoulder_status,
             "swing_status": swing_status,
         }
+    def _safe_angle(self, dx, dy):
+        return math.degrees(math.atan2(abs(dx), abs(dy))) if dy != 0 else 0.0
