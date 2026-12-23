@@ -50,4 +50,18 @@ class ShoulderPressDetector(BaseExercise):
             if elbow_angle < self.DOWN_THRESHOLD and self.stage == "up":
                 self.stage = "down"
                 self.reps += 1
+        if elbow_angle >= self.UP_THRESHOLD:
+            extension_status = "FULL EXTENSION"
+        elif elbow_angle >= 130:
+            extension_status = "NEARLY EXTENDED"
+        elif elbow_angle >= self.DOWN_THRESHOLD:
+            extension_status = "PRESSING"
+        else:
+            extension_status = "START POSITION"
+
+        back_angle = self.calculate_angle(
+            self.get_point(landmarks, shoulder_idx),
+            self.get_point(landmarks, hip_idx),
+            self.get_point(landmarks, knee_idx),
+        )
 
