@@ -15,3 +15,35 @@ class LungesDetector(BaseExercise):
     RIGHT_ANKLE = 28
     LEFT_SHOULDER = 11
     RIGHT_SHOULDER = 12
+    def __init__(self):
+        super().__init__()
+
+    def reset(self) -> None:
+        self.reps = 0
+        self.stage = None
+
+    def process(self, landmarks) -> dict:
+        left_knee_angle = self.calculate_angle(
+            self.get_point(landmarks, self.LEFT_HIP),
+            self.get_point(landmarks, self.LEFT_KNEE),
+            self.get_point(landmarks, self.LEFT_ANKLE),
+        )
+
+        right_knee_angle = self.calculate_angle(
+            self.get_point(landmarks, self.RIGHT_HIP),
+            self.get_point(landmarks, self.RIGHT_KNEE),
+            self.get_point(landmarks, self.RIGHT_ANKLE),
+        )
+
+        if left_knee_angle <= right_knee_angle:
+            front_knee_angle = left_knee_angle
+            front_hip_idx = self.LEFT_HIP
+            front_knee_idx = self.LEFT_KNEE
+            front_ankle_idx = self.LEFT_ANKLE
+            shoulder_idx_for_torso = self.LEFT_SHOULDER
+        else:
+            front_knee_angle = right_knee_angle
+            front_hip_idx = self.RIGHT_HIP
+            front_knee_idx = self.RIGHT_KNEE
+            front_ankle_idx = self.RIGHT_ANKLE
+            shoulder_idx_for_torso = self.RIGHT_SHOULDER
