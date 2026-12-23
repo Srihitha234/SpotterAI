@@ -47,3 +47,27 @@ class LungesDetector(BaseExercise):
             front_knee_idx = self.RIGHT_KNEE
             front_ankle_idx = self.RIGHT_ANKLE
             shoulder_idx_for_torso = self.RIGHT_SHOULDER
+        key_landmarks_visible = landmarks[front_hip_idx].visibility > self.MIN_VISIBILITY and landmarks[front_knee_idx].visibility > self.MIN_VISIBILITY and landmarks[front_ankle_idx].visibility > self.MIN_VISIBILITY
+
+        if key_landmarks_visible:
+            if front_knee_angle < self.DOWN_THRESHOLD:
+                self.stage = "down"
+
+            if front_knee_angle > self.UP_THRESHOLD and self.stage == "down":
+                self.stage = "up"
+                self.reps += 1
+
+        torso_angle = self.calculate_angle(
+            self.get_point(landmarks, shoulder_idx_for_torso),
+            self.get_point(landmarks, front_hip_idx),
+            self.get_point(landmarks, front_knee_idx),
+        )
+
+        shoulder_mid_x = (landmarks[self.LEFT_SHOULDER].x + landmarks[self.RIGHT_SHOULDER].x) / 2
+        hip_mid_x = (landmarks[self.LEFT_HIP].x + landmarks[self.RIGHT_HIP].x) / 2
+        lateral_offset = abs(shoulder_mid_x - hip_mid_x)
+
+        if lateral_offset <= self.BALANCE_TOLERANCE:
+            balance_status = "BALANCED"
+        else:
+            balance_status = "OFF BALANCE"
