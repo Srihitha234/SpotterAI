@@ -35,3 +35,19 @@ class ShoulderPressDetector(BaseExercise):
             wrist_idx = self.RIGHT_WRIST
             hip_idx = self.RIGHT_HIP
             knee_idx = self.RIGHT_KNEE
+        elbow_angle = self.calculate_angle(
+            self.get_point(landmarks, shoulder_idx),
+            self.get_point(landmarks, elbow_idx),
+            self.get_point(landmarks, wrist_idx),
+        )
+
+        key_landmarks_visible = landmarks[shoulder_idx].visibility > self.MIN_VISIBILITY and landmarks[elbow_idx].visibility > self.MIN_VISIBILITY and landmarks[wrist_idx].visibility > self.MIN_VISIBILITY
+
+        if key_landmarks_visible:
+            if elbow_angle > self.UP_THRESHOLD:
+                self.stage = "up"
+
+            if elbow_angle < self.DOWN_THRESHOLD and self.stage == "up":
+                self.stage = "down"
+                self.reps += 1
+
