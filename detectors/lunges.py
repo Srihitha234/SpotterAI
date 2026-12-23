@@ -71,3 +71,9 @@ class LungesDetector(BaseExercise):
             balance_status = "BALANCED"
         else:
             balance_status = "OFF BALANCE"
+        return {
+            "reps": self.reps,
+            "front_knee_angle": int(front_knee_angle),
+            "torso_angle": int(torso_angle),
+            "balance_status": balance_status,
+        }
