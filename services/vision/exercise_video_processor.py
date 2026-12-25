@@ -2,6 +2,7 @@ import os
 import cv2
 import threading
 import numpy as np
+import av
 import mediapipe as mp
 from streamlit_webrtc import VideoProcessorBase
 from mediapipe.tasks import python
@@ -195,3 +196,13 @@ class VideoProcessorClass(VideoProcessorBase):
                 self._draw_overlays(image, metrics, ex_type)
 
                 self.set_latest_metrics(metrics)
+        else:
+            self._draw_no_pose_warnings(image)
+            
+            with self._lock:
+                if self._latest_metrics is not None:
+                    self._latest_metrics["pose_detected"] = False
+                else:
+                    self._latest_metrics = {"pose_detected": False}
+
+        return av.VideoFrame.from_ndarray(image, format="bgr24")
