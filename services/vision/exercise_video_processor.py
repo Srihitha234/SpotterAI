@@ -170,3 +170,7 @@ class VideoProcessorClass(VideoProcessorBase):
             cv2.flip(frame.to_ndarray(format="bgr24"), 1),
             dtype=np.uint8
         )
+        mp_image = mp.Image(
+            image_format=mp.ImageFormat.SRGB,
+            data=cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
+        )
