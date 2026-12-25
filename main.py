@@ -7,6 +7,7 @@ from services.ui.style_loader import load_css,inject_local_font,inject_webrtc_st
 from services.persistance.exercise_repository import init_db
 from streamlit_webrtc import webrtc_streamer,WebRtcMode
 from services.vision.exercise_video_processor import VideoProcessorClass
+from services.tracking.metrics import sync_metrics_update
 def main():
     st.set_page_config(
         page_icon="💪",
@@ -128,6 +129,7 @@ def main():
             context.video_processor.set_exercise(
                 st.session_state.plan_exercise
             )
+        sync_metrics_update(context)
     st.markdown("#### Workout History")
     inject_webrtc_styles()
 
