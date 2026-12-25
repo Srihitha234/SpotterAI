@@ -42,4 +42,7 @@ class VideoProcessorClass(VideoProcessorBase):
             return None if self._latest_metrics is None else self._latest_metrics.copy()
     def set_exercise(self,exercise_type):
         with self._lock:
-            self._exercise_type=exercise_type    
+            self._exercise_type=exercise_type   
+    def get_exercise(self):
+        with self._lock:
+            return self._exercise_type 
