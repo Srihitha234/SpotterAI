@@ -175,3 +175,23 @@ class VideoProcessorClass(VideoProcessorBase):
             image_format=mp.ImageFormat.SRGB,
             data=cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
         )
+        self._frame_timestamps_ms += 30
+        result = self._landmarker.detect_for_video(mp_image, self._frame_timestamps_ms)
+
+        if result.pose_landmarks:
+            landmarks = result.pose_landmarks[0]
+
+            self._draw_skeleton(image, landmarks)
+
+            ex_type = self.get_exercise()
+
+            detector = self._detectors.get(ex_type)
+
+            if detector:
+                metrics = detector.process(landmarks)
+
+                metrics["pose_detected"] = True
+
+                self._draw_overlays(image, metrics, ex_type)
+
+                self.set_latest_metrics(metrics)
