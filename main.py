@@ -1,4 +1,5 @@
 import streamlit as st
+import time
 import os 
 from services.auth.login_wall import render_login_wall
 from services.state.session_defaults import initial_session_defaults
@@ -130,6 +131,9 @@ def main():
                 st.session_state.plan_exercise
             )
         sync_metrics_update(context)
+        if context.state.playing:
+            time.sleep(0.25)
+            st.rerun()
     st.markdown("#### Workout History")
     inject_webrtc_styles()
 
