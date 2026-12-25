@@ -1,6 +1,7 @@
 import os
 import cv2
 import threading
+import numpy as np
 from streamlit_webrtc import VideoProcessorBase
 from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
@@ -163,4 +164,9 @@ class VideoProcessorClass(VideoProcessorBase):
             1,
             (0, 255, 0),
             2,
+        )
+    def recv(self, frame):
+        image = np.asarray(
+            cv2.flip(frame.to_ndarray(format="bgr24"), 1),
+            dtype=np.uint8
         )
