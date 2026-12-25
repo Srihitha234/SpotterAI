@@ -124,6 +124,10 @@ def main():
             },
             async_processing=True
         )
+        if context.video_processor:
+            context.video_processor.set_exercise(
+                st.session_state.plan_exercise
+            )
     st.markdown("#### Workout History")
     inject_webrtc_styles()
 
