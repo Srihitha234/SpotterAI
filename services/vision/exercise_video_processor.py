@@ -37,4 +37,7 @@ class VideoProcessorClass(VideoProcessorBase):
     def set_latest_metrics(self,metrics):
         with self._lock:
             self._latest_metrics=metrics.copy()
-            
+    def get_latest_metrics(self):
+        with self._lock:
+            return None if self._latest_metrics is None else self._latest_metrics.copy()
+          
