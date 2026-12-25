@@ -2,6 +2,7 @@ import os
 import cv2
 import threading
 import numpy as np
+import mediapipe as mp
 from streamlit_webrtc import VideoProcessorBase
 from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
