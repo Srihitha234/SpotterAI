@@ -70,3 +70,26 @@ class VideoProcessorClass(VideoProcessorBase):
                     (255, 0, 0),
                     -1
                 )
+        return img
+    def _draw_no_pose_warnings(self, img):
+        cv2.putText(
+            img,
+            "NO POSE DETECTED",
+            (30, 50),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            1,
+            (0, 255, 0),
+            2,
+            cv2.LINE_AA,
+        )
+
+        cv2.putText(
+            img,
+            "PLEASE FACE THE CAMERA",
+            (30, 100),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            1,
+            (0, 255, 0),
+            2,
+            cv2.LINE_AA,
+        )
