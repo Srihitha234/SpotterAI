@@ -19,4 +19,4 @@ class VideoProcessorClass(VideoProcessorBase):
             min_tracking_confidence=0.7,
             output_segmentation_masks=False
         )
-
+        self._landmarker=vision.PoseLandmarker.create_from_options(options)
