@@ -48,3 +48,5 @@ class VideoProcessorClass(VideoProcessorBase):
     def get_exercise(self):
         with self._lock:
             return self._exercise_type 
+    def _draw_skeleton(self, img, landmarks):
+        h, w = img.shape[:2]
