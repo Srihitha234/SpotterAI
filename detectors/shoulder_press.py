@@ -20,19 +20,31 @@ class ShoulderPressDetector(BaseExercise):
         # 1. Select the more visible arm
         # --------------------------------
 
-        left_vis = landmarks[self.LEFT_ELBOW].visibility or 0.0
-        right_vis = landmarks[self.RIGHT_ELBOW].visibility or 0.0
+        left_score = sum(
+            (landmarks[idx].visibility or 0.0)
+            for idx in [
+                self.LEFT_SHOULDER,
+                self.LEFT_ELBOW,
+                self.LEFT_WRIST
+            ]
+        )
 
-        if left_vis >= right_vis:
+        right_score = sum(
+            (landmarks[idx].visibility or 0.0)
+            for idx in [
+                self.RIGHT_SHOULDER,
+                self.RIGHT_ELBOW,
+                self.RIGHT_WRIST
+            ]
+        )
 
+        if left_score >= right_score:
             shoulder_idx = self.LEFT_SHOULDER
             elbow_idx = self.LEFT_ELBOW
             wrist_idx = self.LEFT_WRIST
             hip_idx = self.LEFT_HIP
             knee_idx = self.LEFT_KNEE
-
         else:
-
             shoulder_idx = self.RIGHT_SHOULDER
             elbow_idx = self.RIGHT_ELBOW
             wrist_idx = self.RIGHT_WRIST
@@ -40,7 +52,25 @@ class ShoulderPressDetector(BaseExercise):
             knee_idx = self.RIGHT_KNEE
 
         # --------------------------------
-        # 2. Calculate elbow angle
+        # 2. Check upper-body visibility
+        # --------------------------------
+
+        arm_visible = (
+            self.is_visible(landmarks, shoulder_idx)
+            and self.is_visible(landmarks, elbow_idx)
+            and self.is_visible(landmarks, wrist_idx)
+        )
+
+        if not arm_visible:
+            return {
+                "reps": self.reps,
+                "elbow_angle": 0,
+                "extension_status": "ARM NOT VISIBLE",
+                "back_arch_status": "N/A"
+            }
+
+        # --------------------------------
+        # 3. Calculate elbow angle
         # --------------------------------
 
         elbow_angle = self.calculate_angle(
@@ -50,32 +80,36 @@ class ShoulderPressDetector(BaseExercise):
         )
 
         # --------------------------------
-        # 3. Check landmark visibility
-        # --------------------------------
-
-        key_landmarks_visible = (
-            self.is_visible(landmarks, shoulder_idx)
-            and self.is_visible(landmarks, elbow_idx)
-            and self.is_visible(landmarks, wrist_idx)
-            and self.is_visible(landmarks, hip_idx)
-            and self.is_visible(landmarks, knee_idx)
-        )
-
-        # --------------------------------
         # 4. Repetition detection
         # --------------------------------
+        #
+        # Starting position: elbow bent
+        # Press upward: elbow extends
+        # One rep is counted at full extension.
+        #
+        # The stage prevents multiple counts
+        # while the arm remains extended.
 
-        if key_landmarks_visible:
+        if self.stage is None:
 
-            if elbow_angle > self.UP_THRESHOLD:
+            if elbow_angle <= self.DOWN_THRESHOLD:
+                self.stage = "down"
+
+            elif elbow_angle >= self.UP_THRESHOLD:
                 self.stage = "up"
 
-            elif (
-                elbow_angle < self.DOWN_THRESHOLD
-                and self.stage == "up"
-            ):
-                self.stage = "down"
-                self.reps += 1
+        elif (
+            self.stage == "down"
+            and elbow_angle >= self.UP_THRESHOLD
+        ):
+            self.reps += 1
+            self.stage = "up"
+
+        elif (
+            self.stage == "up"
+            and elbow_angle <= self.DOWN_THRESHOLD
+        ):
+            self.stage = "down"
 
         # --------------------------------
         # 5. Arm extension status
@@ -94,27 +128,38 @@ class ShoulderPressDetector(BaseExercise):
             extension_status = "START POSITION"
 
         # --------------------------------
-        # 6. Calculate back angle
+        # 6. Back angle calculation
         # --------------------------------
 
-        back_angle = self.calculate_angle(
-            self.get_point(landmarks, shoulder_idx),
-            self.get_point(landmarks, hip_idx),
-            self.get_point(landmarks, knee_idx)
+        back_visible = (
+            self.is_visible(landmarks, shoulder_idx)
+            and self.is_visible(landmarks, hip_idx)
+            and self.is_visible(landmarks, knee_idx)
         )
 
-        # --------------------------------
-        # 7. Back arch detection
-        # --------------------------------
+        if back_visible:
 
-        if back_angle >= 160:
-            back_arch_status = "Neutral"
+            back_angle = self.calculate_angle(
+                self.get_point(landmarks, shoulder_idx),
+                self.get_point(landmarks, hip_idx),
+                self.get_point(landmarks, knee_idx)
+            )
 
-        elif back_angle >= 140:
-            back_arch_status = "Slight Arch"
+            # --------------------------------
+            # 7. Back arch detection
+            # --------------------------------
+
+            if back_angle >= 160:
+                back_arch_status = "Neutral"
+
+            elif back_angle >= 140:
+                back_arch_status = "Slight Arch"
+
+            else:
+                back_arch_status = "Excessive Arch"
 
         else:
-            back_arch_status = "Excessive Arch"
+            back_arch_status = "N/A"
 
         # --------------------------------
         # 8. Return metrics
