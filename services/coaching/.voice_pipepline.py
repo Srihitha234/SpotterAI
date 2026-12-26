@@ -19,6 +19,18 @@ class VoicePipeline:
 
             if isinstance(back_angle, (int, float)) and back_angle < 130:
                 return "The user is leaning too far forward during the squat."
+        elif exercise == "Push-ups":
+            alignment = metrics.get("body_alignment", "")
+            hip_status = metrics.get("hip_status", "")
+            
+            if alignment == "Poor Form":
+                return "The user's body is not straight during the push-up."
+
+            if hip_status == "SAGGING":
+                return "The user's hips are sagging down during the push-up."
+
+            if hip_status == "PIKED UP":
+                return "The user's hips are too high — lower them to form a straight line."
     def process_event(self,event,exercise,metrics):
         issue=self._find_form_issue(exercise,metrics)
         now=time.time()
