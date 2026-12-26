@@ -31,6 +31,15 @@ class VoicePipeline:
 
             if hip_status == "PIKED UP":
                 return "The user's hips are too high — lower them to form a straight line."
+        elif exercise == "Biceps Curls (Dumbbell)":
+            swing = metrics.get("swing_status", "")
+            shoulder = metrics.get("shoulder_status", "")
+            
+            if swing == "SWINGING":
+                return "The user is swinging their torso during the curl — keep the body still."
+
+            if shoulder == "ELBOW DRIFTING":
+                return "The user's elbow is drifting away from their side during the curl."
     def process_event(self,event,exercise,metrics):
         issue=self._find_form_issue(exercise,metrics)
         now=time.time()
