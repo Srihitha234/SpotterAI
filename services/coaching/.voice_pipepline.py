@@ -40,6 +40,16 @@ class VoicePipeline:
 
             if shoulder == "ELBOW DRIFTING":
                 return "The user's elbow is drifting away from their side during the curl."
+        elif exercise == "Shoulder Press":
+            back_arch = metrics.get("back_arch_status", "")
+            extension = metrics.get("extension_status", "")
+            
+            if back_arch == "Excessive Arch":
+                return "The user is arching their lower back excessively during the press."
+
+            if back_arch == "Slight Arch":
+                return "Slight back arch detected — encourage the user to brace their core."
+            
     def process_event(self,event,exercise,metrics):
         issue=self._find_form_issue(exercise,metrics)
         now=time.time()
