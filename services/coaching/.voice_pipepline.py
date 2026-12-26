@@ -49,6 +49,13 @@ class VoicePipeline:
 
             if back_arch == "Slight Arch":
                 return "Slight back arch detected — encourage the user to brace their core."
+        elif exercise == "Lunges":
+            balance = metrics.get("balance_status", "")
+            
+            if balance == "OFF BALANCE":
+                return "The user is losing balance during the lunge — feet should be hip-width apart."
+
+        return None
             
     def process_event(self,event,exercise,metrics):
         issue=self._find_form_issue(exercise,metrics)
