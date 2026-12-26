@@ -1,6 +1,5 @@
 
 import streamlit as st
-import time
 import os
 
 from services.auth.login_wall import render_login_wall
@@ -50,14 +49,11 @@ def reset_exercise_metrics():
 
 def start_workout():
 
-    # Get the selected exercise from the dropdown
     selected_exercise = st.session_state["plan_exercise"]
 
-    # Save active exercise
     st.session_state["exercise_type"] = selected_exercise
     st.session_state["last_exercise_type"] = selected_exercise
 
-    # Save workout targets
     st.session_state["target_sets"] = int(
         st.session_state["plan_sets"]
     )
@@ -66,7 +62,6 @@ def start_workout():
         st.session_state["plan_reps"]
     )
 
-    # Reset progress
     st.session_state["reps"] = 0
     st.session_state["current_set_reps"] = 0
     st.session_state["sets_completed"] = 0
@@ -79,15 +74,202 @@ def start_workout():
 
     st.session_state["set_cycle_started_at"] = 0.0
 
-    # Reset previous exercise metrics
     reset_exercise_metrics()
 
-    # Activate workout
     st.session_state["workout_started"] = True
 
 
 # ==========================================
-# 3. MAIN APPLICATION
+# 3. LIVE METRICS FRAGMENT
+# ==========================================
+
+@st.fragment(run_every=0.5)
+def render_live_metrics(context, exercise):
+
+    processor = getattr(context, "video_processor", None)
+
+    st.divider()
+    st.subheader("Progress")
+
+    # Check camera connection
+    if context is None or not context.state.playing:
+        st.info("Start the camera to begin live tracking.")
+        return
+
+    # Check video processor
+    if processor is None:
+        st.warning("Waiting for video processor...")
+        return
+
+    # Synchronize selected exercise
+    processor.set_exercise(exercise)
+
+    latest_metrics = processor.get_latest_metrics()
+
+    if latest_metrics is None:
+        st.info(
+            "Waiting for pose detection. "
+            "Keep your body visible to the camera."
+        )
+        return
+
+    # Update Streamlit session state
+    sync_metrics_update(context)
+
+    # ----------------------------------
+    # Workout progress
+    # ----------------------------------
+
+    total_reps = st.session_state.get("reps", 0)
+
+    current_set_reps = st.session_state.get(
+        "current_set_reps", 0
+    )
+
+    reps_per_set = st.session_state.get(
+        "reps_per_set", 0
+    )
+
+    sets_completed = st.session_state.get(
+        "sets_completed", 0
+    )
+
+    target_sets = st.session_state.get(
+        "target_sets", 0
+    )
+
+    st.metric("Total Reps", total_reps)
+
+    st.metric(
+        "Current Set Reps",
+        f"{current_set_reps}/{reps_per_set}"
+    )
+
+    st.metric(
+        "Sets Completed",
+        f"{sets_completed}/{target_sets}"
+    )
+
+    st.divider()
+
+    # ----------------------------------
+    # Squat metrics
+    # ----------------------------------
+
+    if exercise == "Squats":
+
+        st.subheader("Squat Metrics")
+
+        st.metric(
+            "Knee Angle",
+            f"{st.session_state.get('knee_angle', 0)}°"
+        )
+
+        st.metric(
+            "Back Angle",
+            f"{st.session_state.get('back_angle', 0)}°"
+        )
+
+        st.metric(
+            "Depth Status",
+            st.session_state.get("depth_status", "N/A")
+        )
+
+    # ----------------------------------
+    # Push-up metrics
+    # ----------------------------------
+
+    elif exercise == "Push-ups":
+
+        st.subheader("Push-up Metrics")
+
+        st.metric(
+            "Elbow Angle",
+            f"{st.session_state.get('elbow_angle', 0)}°"
+        )
+
+        st.metric(
+            "Body Alignment",
+            st.session_state.get("body_alignment", "N/A")
+        )
+
+        st.metric(
+            "Hip Position",
+            st.session_state.get("hip_status", "N/A")
+        )
+
+    # ----------------------------------
+    # Biceps curl metrics
+    # ----------------------------------
+
+    elif exercise == "Bicep Curls (Dumbell)":
+
+        st.subheader("Curl Metrics")
+
+        st.metric(
+            "Elbow Angle",
+            f"{st.session_state.get('elbow_angle', 0)}°"
+        )
+
+        st.metric(
+            "Shoulder Stability",
+            st.session_state.get("shoulder_status", "N/A")
+        )
+
+        st.metric(
+            "Swing Detection",
+            st.session_state.get("swing_status", "N/A")
+        )
+
+    # ----------------------------------
+    # Shoulder press metrics
+    # ----------------------------------
+
+    elif exercise == "Shoulder Press":
+
+        st.subheader("Shoulder Press Metrics")
+
+        st.metric(
+            "Elbow Angle",
+            f"{st.session_state.get('elbow_angle', 0)}°"
+        )
+
+        st.metric(
+            "Arm Extension",
+            st.session_state.get("extension_status", "N/A")
+        )
+
+        st.metric(
+            "Back Arch",
+            st.session_state.get("back_arch_status", "N/A")
+        )
+
+    # ----------------------------------
+    # Lunge metrics
+    # ----------------------------------
+
+    elif exercise == "Lunges":
+
+        st.subheader("Lunge Metrics")
+
+        st.metric(
+            "Front Knee Angle",
+            f"{st.session_state.get('front_knee_angle', 0)}°"
+        )
+
+        st.metric(
+            "Torso Angle",
+            f"{st.session_state.get('torso_angle', 0)}°"
+        )
+
+        st.metric(
+            "Balance Status",
+            st.session_state.get("balance_status", "N/A")
+        )
+
+
+# ==========================================
+# 4. MAIN APPLICATION
 # ==========================================
 
 def main():
@@ -140,12 +322,11 @@ def main():
     initial_session_defaults()
 
     workout_started = st.session_state.get(
-        "workout_started",
-        False
+        "workout_started", False
     )
 
     # ======================================
-    # 4. SIDEBAR
+    # 5. SIDEBAR - WORKOUT PLAN
     # ======================================
 
     with st.sidebar:
@@ -160,10 +341,6 @@ def main():
         st.divider()
 
         st.subheader("Workout Plan")
-
-        # ----------------------------------
-        # Before workout starts
-        # ----------------------------------
 
         if not workout_started:
 
@@ -189,8 +366,6 @@ def main():
                 step=1
             )
 
-            st.markdown("")
-
             st.button(
                 "Start Session",
                 width="stretch",
@@ -198,26 +373,14 @@ def main():
                 on_click=start_workout
             )
 
-        # ----------------------------------
-        # After workout starts
-        # ----------------------------------
-
         else:
 
             exercise = st.session_state.get(
-                "exercise_type",
-                "Squats"
+                "exercise_type", "Squats"
             )
 
-            sets = st.session_state.get(
-                "target_sets",
-                0
-            )
-
-            reps = st.session_state.get(
-                "reps_per_set",
-                0
-            )
+            sets = st.session_state.get("target_sets", 0)
+            reps = st.session_state.get("reps_per_set", 0)
 
             st.info(
                 f"**{exercise}** -- {sets} Sets / {reps} Reps"
@@ -230,190 +393,10 @@ def main():
             ):
 
                 st.session_state["workout_started"] = False
-
                 st.rerun()
 
-        # ==================================
-        # 5. WORKOUT PROGRESS
-        # ==================================
-
-        if workout_started:
-
-            st.divider()
-
-            exercise = st.session_state.get(
-                "exercise_type"
-            )
-
-            total_reps = st.session_state.get(
-                "reps",
-                0
-            )
-
-            current_set_reps = st.session_state.get(
-                "current_set_reps",
-                0
-            )
-
-            reps_per_set = st.session_state.get(
-                "reps_per_set",
-                0
-            )
-
-            sets_completed = st.session_state.get(
-                "sets_completed",
-                0
-            )
-
-            target_sets = st.session_state.get(
-                "target_sets",
-                0
-            )
-
-            st.subheader("Progress")
-
-            st.metric(
-                "Total Reps",
-                total_reps
-            )
-
-            st.metric(
-                "Current Set Reps",
-                f"{current_set_reps}/{reps_per_set}"
-            )
-
-            st.metric(
-                "Sets Completed",
-                f"{sets_completed}/{target_sets}"
-            )
-
-            st.divider()
-
-            # ==================================
-            # 6. EXERCISE-SPECIFIC METRICS
-            # ==================================
-
-            if exercise == "Squats":
-
-                st.subheader("Squat Metrics")
-
-                st.metric(
-                    "Knee Angle",
-                    f"{st.session_state.get('knee_angle', 0)}°"
-                )
-
-                st.metric(
-                    "Back Angle",
-                    f"{st.session_state.get('back_angle', 0)}°"
-                )
-
-                st.metric(
-                    "Depth Status",
-                    st.session_state.get(
-                        "depth_status",
-                        "N/A"
-                    )
-                )
-
-            elif exercise == "Push-ups":
-
-                st.subheader("Push-up Metrics")
-
-                st.metric(
-                    "Elbow Angle",
-                    f"{st.session_state.get('elbow_angle', 0)}°"
-                )
-
-                st.metric(
-                    "Body Alignment",
-                    st.session_state.get(
-                        "body_alignment",
-                        "N/A"
-                    )
-                )
-
-                st.metric(
-                    "Hip Position",
-                    st.session_state.get(
-                        "hip_status",
-                        "N/A"
-                    )
-                )
-
-            elif exercise == "Bicep Curls (Dumbell)":
-
-                st.subheader("Curl Metrics")
-
-                st.metric(
-                    "Elbow Angle",
-                    f"{st.session_state.get('elbow_angle', 0)}°"
-                )
-
-                st.metric(
-                    "Shoulder Stability",
-                    st.session_state.get(
-                        "shoulder_status",
-                        "N/A"
-                    )
-                )
-
-                st.metric(
-                    "Swing Detection",
-                    st.session_state.get(
-                        "swing_status",
-                        "N/A"
-                    )
-                )
-
-            elif exercise == "Shoulder Press":
-
-                st.subheader("Shoulder Press Metrics")
-
-                st.metric(
-                    "Elbow Angle",
-                    f"{st.session_state.get('elbow_angle', 0)}°"
-                )
-
-                st.metric(
-                    "Arm Extension",
-                    st.session_state.get(
-                        "extension_status",
-                        "N/A"
-                    )
-                )
-
-                st.metric(
-                    "Back Arch",
-                    st.session_state.get(
-                        "back_arch_status",
-                        "N/A"
-                    )
-                )
-
-            elif exercise == "Lunges":
-
-                st.subheader("Lunge Metrics")
-
-                st.metric(
-                    "Front Knee Angle",
-                    f"{st.session_state.get('front_knee_angle', 0)}°"
-                )
-
-                st.metric(
-                    "Torso Angle",
-                    f"{st.session_state.get('torso_angle', 0)}°"
-                )
-
-                st.metric(
-                    "Balance Status",
-                    st.session_state.get(
-                        "balance_status",
-                        "N/A"
-                    )
-                )
-
     # ======================================
-    # 7. MAIN APPLICATION AREA
+    # 6. MAIN APPLICATION AREA
     # ======================================
 
     st.title("AI Real Time Gym Coach")
@@ -421,10 +404,6 @@ def main():
     st.markdown(
         "#### Real-time pose detection with proactive AI voice coaching"
     )
-
-    # --------------------------------------
-    # Before workout starts
-    # --------------------------------------
 
     if not workout_started:
 
@@ -456,10 +435,6 @@ def main():
             </p>
         </div>
         """)
-
-    # --------------------------------------
-    # After workout starts
-    # --------------------------------------
 
     else:
 
@@ -495,43 +470,24 @@ def main():
         )
 
         # ----------------------------------
-        # Synchronize selected exercise
+        # Live metrics refresh
         # ----------------------------------
 
-        if context.video_processor and selected_exercise:
+        if selected_exercise:
 
-            context.video_processor.set_exercise(
-                selected_exercise
-            )
+            # IMPORTANT:
+            # The fragment is called inside the sidebar context.
+            # Do not put with st.sidebar inside the fragment.
 
-            processor_exercise = (
-                context.video_processor.get_exercise()
-            )
+            with st.sidebar:
 
-            # Temporary debugging information
-            st.caption(
-                f"Selected exercise: {selected_exercise} | "
-                f"Processor exercise: {processor_exercise}"
-            )
-
-        # ----------------------------------
-        # Update live metrics
-        # ----------------------------------
-
-        sync_metrics_update(context)
-
-        # ----------------------------------
-        # Refresh live workout display
-        # ----------------------------------
-
-        if context.state.playing:
-
-            time.sleep(0.25)
-
-            st.rerun()
+                render_live_metrics(
+                    context,
+                    selected_exercise
+                )
 
     # ======================================
-    # 8. WORKOUT HISTORY
+    # 7. WORKOUT HISTORY
     # ======================================
 
     st.markdown("#### Workout History")
@@ -540,7 +496,7 @@ def main():
 
 
 # ==========================================
-# 9. RUN APPLICATION
+# 8. RUN APPLICATION
 # ==========================================
 
 if __name__ == "__main__":

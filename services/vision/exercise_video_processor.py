@@ -3,7 +3,7 @@ import os
 import cv2
 import time
 import threading
-import numpy as np
+import traceback
 import av
 import mediapipe as mp
 
@@ -25,11 +25,14 @@ class VideoProcessorClass(VideoProcessorBase):
     def __init__(self):
 
         self._lock = threading.Lock()
-
         self._latest_metrics = None
         self._exercise_type = "Squats"
-
         self._frame_timestamps_ms = 0
+        self._last_error = None
+
+        # Debugging counters
+        self._frame_count = 0
+        self._last_frame_log_time = time.monotonic()
 
         print("1. Initializing VideoProcessor")
 
@@ -125,9 +128,17 @@ class VideoProcessorClass(VideoProcessorBase):
         with self._lock:
 
             if exercise_type not in self._detectors:
+                print(
+                    f"WARNING: Unknown exercise: {exercise_type}"
+                )
                 return
 
             if exercise_type != self._exercise_type:
+
+                print(
+                    f"Switching exercise: "
+                    f"{self._exercise_type} -> {exercise_type}"
+                )
 
                 self._exercise_type = exercise_type
 
@@ -148,7 +159,6 @@ class VideoProcessorClass(VideoProcessorBase):
 
         h, w = img.shape[:2]
 
-        # Draw connections
         for start_idx, end_idx in POSE_CONNECTIONS:
 
             p1 = landmarks[start_idx]
@@ -167,7 +177,6 @@ class VideoProcessorClass(VideoProcessorBase):
                     3
                 )
 
-        # Draw landmark points
         for lm in landmarks:
 
             if self._is_visible(lm):
@@ -251,7 +260,8 @@ class VideoProcessorClass(VideoProcessorBase):
 
         cv2.putText(
             img,
-            f"BODY: {metrics['body_alignment']} | HIP: {metrics['hip_status']}",
+            f"BODY: {metrics['body_alignment']} | "
+            f"HIP: {metrics['hip_status']}",
             (20, h - 20),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.6,
@@ -279,7 +289,8 @@ class VideoProcessorClass(VideoProcessorBase):
 
         cv2.putText(
             img,
-            f"EXT: {metrics['extension_status']} | BACK: {metrics['back_arch_status']}",
+            f"EXT: {metrics['extension_status']} | "
+            f"BACK: {metrics['back_arch_status']}",
             (20, h - 20),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.6,
@@ -307,76 +318,159 @@ class VideoProcessorClass(VideoProcessorBase):
 
     def recv(self, frame):
 
-        # Convert frame to BGR
-        image = frame.to_ndarray(format="bgr24")
+        try:
 
-        # Mirror camera
-        image = cv2.flip(image, 1)
+            # --------------------------------
+            # Debug: Confirm incoming frames
+            # --------------------------------
 
-        # Convert BGR to RGB for MediaPipe
-        rgb_image = cv2.cvtColor(
-            image,
-            cv2.COLOR_BGR2RGB
-        )
+            self._frame_count += 1
 
-        # Create MediaPipe image
-        mp_image = mp.Image(
-            image_format=mp.ImageFormat.SRGB,
-            data=rgb_image
-        )
+            current_time = time.monotonic()
 
-        # Generate strictly increasing timestamps
-        self._frame_timestamps_ms = max(
-            self._frame_timestamps_ms + 1,
-            int(time.monotonic() * 1000)
-        )
+            # Print once every 2 seconds instead of
+            # printing every frame.
+            if current_time - self._last_frame_log_time >= 2:
 
-        # Run pose detection
-        result = self._landmarker.detect_for_video(
-            mp_image,
-            self._frame_timestamps_ms
-        )
+                print(
+                    f"VIDEO FRAMES RECEIVED: "
+                    f"{self._frame_count}"
+                )
 
-        # --------------------------------
-        # Process detected pose
-        # --------------------------------
+                self._last_frame_log_time = current_time
 
-        if result.pose_landmarks:
+            # --------------------------------
+            # Convert incoming frame
+            # --------------------------------
 
-            landmarks = result.pose_landmarks[0]
+            image = frame.to_ndarray(format="bgr24")
 
-            # Draw skeleton
-            self._draw_skeleton(image, landmarks)
+            if image is None or image.size == 0:
+                print("WARNING: Empty video frame")
+                return frame
 
-            # Get selected exercise
-            exercise_type = self.get_exercise()
+            # Mirror camera
+            image = cv2.flip(image, 1)
 
-            # Get corresponding detector
-            detector = self._detectors.get(exercise_type)
+            # Convert BGR to RGB
+            rgb_image = cv2.cvtColor(
+                image,
+                cv2.COLOR_BGR2RGB
+            )
 
-            if detector:
+            # Create MediaPipe image
+            mp_image = mp.Image(
+                image_format=mp.ImageFormat.SRGB,
+                data=rgb_image
+            )
 
-                # Process exercise
-                metrics = detector.process(landmarks)
+            # Generate strictly increasing timestamps
+            self._frame_timestamps_ms = max(
+                self._frame_timestamps_ms + 1,
+                int(time.monotonic() * 1000)
+            )
 
-                # Store metrics
-                if metrics:
+            # --------------------------------
+            # Run MediaPipe pose detection
+            # --------------------------------
 
-                    self.set_latest_metrics(metrics)
+            result = self._landmarker.detect_for_video(
+                mp_image,
+                self._frame_timestamps_ms
+            )
 
-                    # Draw exercise-specific overlay
-                    self._draw_overlays(
-                        image,
-                        metrics,
+            # --------------------------------
+            # Process detected pose
+            # --------------------------------
+
+            if result.pose_landmarks:
+
+                landmarks = result.pose_landmarks[0]
+
+                self._draw_skeleton(
+                    image,
+                    landmarks
+                )
+
+                # Keep detector selection and processing
+                # synchronized with exercise changes.
+                with self._lock:
+
+                    exercise_type = self._exercise_type
+
+                    detector = self._detectors.get(
                         exercise_type
                     )
 
-        else:
+                    if detector:
 
-            self._draw_no_pose_warnings(image)
+                        metrics = detector.process(
+                            landmarks
+                        )
 
-        # Return processed frame
-        return av.VideoFrame.from_ndarray(
-            image,
-            format="bgr24"
-        )
+                        if metrics:
+
+                            self._latest_metrics = metrics.copy()
+
+                            self._draw_overlays(
+                                image,
+                                metrics,
+                                exercise_type
+                            )
+
+            else:
+
+                self._draw_no_pose_warnings(image)
+
+            self._last_error = None
+
+            # --------------------------------
+            # Return processed frame
+            # --------------------------------
+
+            return av.VideoFrame.from_ndarray(
+                image,
+                format="bgr24"
+            )
+
+        except Exception as error:
+
+            error_message = (
+                f"{type(error).__name__}: {error}"
+            )
+
+            if error_message != self._last_error:
+
+                print("\nVIDEO PROCESSING ERROR:")
+                traceback.print_exc()
+
+                self._last_error = error_message
+
+            # Try to return the original frame so that
+            # a processing error does not hide the camera.
+            return av.VideoFrame.from_ndarray(
+                frame.to_ndarray(format="bgr24"),
+                format="bgr24"
+            )
+
+    # -----------------------------------
+    # CLEANUP
+    # -----------------------------------
+
+    def __del__(self):
+
+        try:
+
+            if hasattr(self, "_landmarker"):
+
+                self._landmarker.close()
+
+                print(
+                    "MediaPipe PoseLandmarker closed."
+                )
+
+        except Exception as error:
+
+            print(
+                f"Error closing MediaPipe: {error}"
+            )
