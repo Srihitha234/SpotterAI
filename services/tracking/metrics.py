@@ -1,8 +1,8 @@
 
 import streamlit as st
 from services.config.workout_config import METRICS_FIELDS
-
-
+import time
+from services.persistance.exercise_repository import add_exercise
 def sync_metrics_update(context):
 
     if not context or not hasattr(context, "state"):
@@ -108,4 +108,14 @@ def sync_metrics_update(context):
             default
         )
     last_saved_sets = st.session_state.get("last_saved_sets_completed", 0)
+    if target_sets > 0 and reps_per_set > 0 and sets_completed > last_saved_sets:
+        newly_completed = sets_completed - last_saved_sets
+        now_ts = time.time()
+        started_at = st.session_state.get("set_cycle_started_at", now_ts)
+        time_taken = now_ts - started_at
+        user_id = st.session_state.get("user_id", 0)
+
+        add_exercise(user_id, exercise, newly_completed * reps_per_set, newly_completed, time_taken)
+        st.session_state.set_cycle_started_at = now_ts
+        st.session_state.last_saved_sets_completed = sets_completed
 
